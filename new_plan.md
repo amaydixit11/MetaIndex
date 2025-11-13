@@ -1,4 +1,4 @@
-# Detailed Next Steps for Your Meta-Learning-Based Adaptive Model Selection Project
+# New Plan: Detailed Next Steps for Your Meta-Learning-Based Adaptive Model Selection Project
 
 Based on your comprehensive work so far (datasets, baselines, RMI implementations), here's an extremely detailed roadmap for the next phase:
 
@@ -38,11 +38,11 @@ This **validates your project hypothesis**: One model type doesn't work for all 
 ```
 Input: Full sorted dataset (keys, positions)
 Parameters: 
-  - segment_size = len(data) / num_leaf_models (e.g., 1000 keys per segment)
-  - overlap = 0 (non-overlapping windows for efficiency)
+- segment_size = len(data) / num_leaf_models (e.g., 1000 keys per segment)
+- overlap = 0 (non-overlapping windows for efficiency)
 
 Algorithm:
-  for i in range(0, len(data), segment_size):
+for i in range(0, len(data), segment_size):
     segment = data[i:i+segment_size]
     features = extract_features(segment)
     store (segment_id, features, segment_data)
@@ -52,49 +52,49 @@ Algorithm:
 
 **Distribution Features (6 features):**
 1. **Skewness**: 
-   - Formula: E[(X - μ)³] / σ³
-   - Interpretation: Asymmetry of key distribution
-   - Implementation: Use scipy.stats.skew() on keys
-   - Why: Detects if keys are clustered toward one end
+- Formula: E[(X - μ)³] / σ³
+- Interpretation: Asymmetry of key distribution
+- Implementation: Use scipy.stats.skew() on keys
+- Why: Detects if keys are clustered toward one end
 
 2. **Kurtosis**:
-   - Formula: E[(X - μ)⁴] / σ⁴ - 3
-   - Interpretation: "Tailedness" of distribution
-   - Implementation: scipy.stats.kurtosis()
-   - Why: High kurtosis → outliers, heavy tails
+- Formula: E[(X - μ)⁴] / σ⁴ - 3
+- Interpretation: "Tailedness" of distribution
+- Implementation: scipy.stats.kurtosis()
+- Why: High kurtosis → outliers, heavy tails
 
 3. **Entropy**:
-   - Formula: -Σ p(x) log p(x)
-   - Implementation: Histogram keys into bins, compute Shannon entropy
-   - Why: Measures randomness/uniformity
+- Formula: -Σ p(x) log p(x)
+- Implementation: Histogram keys into bins, compute Shannon entropy
+- Why: Measures randomness/uniformity
 
 4. **Coefficient of Variation (CV)**:
-   - Formula: σ / μ
-   - Why: Normalized measure of dispersion
+- Formula: σ / μ
+- Why: Normalized measure of dispersion
 
 5. **Min-Max Range**:
-   - max(keys) - min(keys)
-   - Why: Captures spread
+- max(keys) - min(keys)
+- Why: Captures spread
 
 6. **Interquartile Range (IQR)**:
-   - Q3 - Q1
-   - Why: Robust spread measure (outlier-resistant)
+- Q3 - Q1
+- Why: Robust spread measure (outlier-resistant)
 
 **Trend/Pattern Features (5 features):**
 
 7. **Mean Absolute Gap**:
-   - Formula: mean(|key[i+1] - key[i]|)
-   - Why: Uniform data has constant gaps, clustered has variable gaps
+- Formula: mean(|key[i+1] - key[i]|)
+- Why: Uniform data has constant gaps, clustered has variable gaps
 
 8. **Gap Variance**:
-   - Formula: variance(gaps)
-   - Why: Low variance → linear/uniform, high variance → clustered/irregular
+- Formula: variance(gaps)
+- Why: Low variance → linear/uniform, high variance → clustered/irregular
 
 9. **Local Slope**:
-   - Formula: (position[end] - position[start]) / (key[end] - key[start])
-   - Why: Captures rate of position change
-   - Linear data: slope ≈ constant
-   - Exponential: slope increases
+- Formula: (position[end] - position[start]) / (key[end] - key[start])
+- Why: Captures rate of position change
+- Linear data: slope ≈ constant
+- Exponential: slope increases
 
 10. **Curvature** (second derivative approximation):
     - Formula: (slope[i+1] - slope[i]) / Δx
@@ -177,25 +177,25 @@ class FeatureExtractor:
 
 ```
 For each segment:
-  1. Extract features
-  
-  2. Train ALL candidate models on this segment:
-     - LinearModel
-     - PolynomialModel(degree=2)
-     - PolynomialModel(degree=3)
-     - CubicSplineModel
-     - RobustLinearModel
-  
-  3. Evaluate each model on same segment:
-     - Compute average prediction error
-     - Compute max prediction error
-     - Compute time per prediction
-  
-  4. Select best model:
-     optimal_model = argmin(avg_error + λ * time)
-     where λ is time penalty weight
-  
-  5. Store: (segment_features, optimal_model_label)
+1. Extract features
+
+2. Train ALL candidate models on this segment:
+    - LinearModel
+    - PolynomialModel(degree=2)
+    - PolynomialModel(degree=3)
+    - CubicSplineModel
+    - RobustLinearModel
+
+3. Evaluate each model on same segment:
+    - Compute average prediction error
+    - Compute max prediction error
+    - Compute time per prediction
+
+4. Select best model:
+    optimal_model = argmin(avg_error + λ * time)
+    where λ is time penalty weight
+
+5. Store: (segment_features, optimal_model_label)
 ```
 
 **Important Considerations:**
@@ -210,8 +210,8 @@ You need a **composite score** because:
 score = weighted_avg_error + time_penalty * avg_prediction_time
 
 where:
-  weighted_avg_error = avg_error / dataset_size  # normalize
-  time_penalty = 0.01  # tune this hyperparameter
+weighted_avg_error = avg_error / dataset_size  # normalize
+time_penalty = 0.01  # tune this hyperparameter
 ```
 
 **B. Cross-Validation Strategy:**
@@ -411,9 +411,9 @@ For each model type, measure on each synthetic pattern:
 2. **Prediction time**: Average time per lookup
 3. **Memory footprint**: Size of model in bytes
 4. **Accuracy**:
-   - Mean Absolute Error (MAE)
-   - Max Error
-   - 95th percentile error
+- Mean Absolute Error (MAE)
+- Max Error
+- 95th percentile error
 5. **Overfitting tendency**: Train error vs. test error gap
 6. **Robustness**: Performance with outliers
 
@@ -548,15 +548,15 @@ Test on: Datasets 46-50 (5,000 segments)
 **B. Per-Pattern-Type Analysis:**
 ```
 For each pattern type (uniform, quadratic, etc.):
-  - Compute per-class accuracy
-  - Check confusion matrix
-  - Identify misclassification patterns
+- Compute per-class accuracy
+- Check confusion matrix
+- Identify misclassification patterns
 ```
 
 Example confusion matrix analysis:
 ```
-              Predicted
-              Lin  Poly2  Poly3  Cubic  DTree
+            Predicted
+            Lin  Poly2  Poly3  Cubic  DTree
 Actual Lin     950    30     10      5      5
 Actual Poly2    20   940     20     10     10
 Actual Poly3     5    25    950     15      5
@@ -595,14 +595,14 @@ If unexpected features dominate → investigate why!
 **Key Difference from Standard RMI:**
 ```
 Standard RMI:
-  Layer 1: LinearModel (fixed)
-  Layer 2: [LinearModel, LinearModel, ..., LinearModel] (all same)
+Layer 1: LinearModel (fixed)
+Layer 2: [LinearModel, LinearModel, ..., LinearModel] (all same)
 
 Adaptive RMI:
-  Layer 1: LinearModel (or meta-selected?)
-  Layer 2: [LinearModel, Poly2, CubicSpline, DTree, Linear, ...] (per-segment selection)
+Layer 1: LinearModel (or meta-selected?)
+Layer 2: [LinearModel, Poly2, CubicSpline, DTree, Linear, ...] (per-segment selection)
                 ↑          ↑         ↑          ↑       ↑
-           segment 1  segment 2  segment 3  segment 4 ...
+        segment 1  segment 2  segment 3  segment 4 ...
 ```
 
 **Build Process:**
@@ -720,30 +720,30 @@ def compute_error_bounds(model, segment_data):
 
 **Primary Metrics:**
 1. **Lookup Latency**: 
-   - Mean, median, 95th, 99th percentile
-   - Compare vs: Binary search, Standard RMI, B-Tree
+- Mean, median, 95th, 99th percentile
+- Compare vs: Binary search, Standard RMI, B-Tree
 
 2. **Build Time**:
-   - Total time to construct index
-   - Breakdown: Feature extraction, meta-learning, model training
+- Total time to construct index
+- Breakdown: Feature extraction, meta-learning, model training
 
 3. **Memory Overhead**:
-   - Size of meta-learner
-   - Size of leaf models
-   - Total vs baseline
+- Size of meta-learner
+- Size of leaf models
+- Total vs baseline
 
 4. **Prediction Accuracy**:
-   - % of lookups within error bound
-   - Average search range size
+- % of lookups within error bound
+- Average search range size
 
 **Secondary Metrics:**
 5. **Model Selection Distribution**:
-   - % of segments using each model type
-   - Validates meta-learner decisions
+- % of segments using each model type
+- Validates meta-learner decisions
 
 6. **Adaptivity Benefit**:
-   - Per-pattern speedup vs fixed-model RMI
-   - Shows when adaptation helps most
+- Per-pattern speedup vs fixed-model RMI
+- Shows when adaptation helps most
 
 ### **Step 5.3: Statistical Validation**
 
@@ -861,25 +861,25 @@ def predict_linear_jit(slope, intercept, key):
 **Test Edge Cases:**
 
 1. **Very Small Datasets** (<1000 keys)
-   - Does meta-learner have enough data?
-   - Fallback strategy?
+- Does meta-learner have enough data?
+- Fallback strategy?
 
 2. **Duplicate Keys**
-   - How does each model handle?
-   - Error bound correctness?
+- How does each model handle?
+- Error bound correctness?
 
 3. **Outliers**
-   - Robust models should handle better
-   - Test with 1% extreme outliers
+- Robust models should handle better
+- Test with 1% extreme outliers
 
 4. **Dynamic Workloads**
-   - Sequential queries (cache effects)
-   - Random queries
-   - Skewed query distributions (Zipf)
+- Sequential queries (cache effects)
+- Random queries
+- Skewed query distributions (Zipf)
 
 5. **Missing Keys**
-   - Return correct "not found"
-   - Error bounds still valid?
+- Return correct "not found"
+- Error bounds still valid?
 
 ---
 
@@ -888,29 +888,29 @@ def predict_linear_jit(slope, intercept, key):
 ### **Final Deliverables:**
 
 1. **Code Repository:**
-   - Clean, documented code
-   - README with usage examples
-   - Requirements.txt
-   - Reproducible experiments
+- Clean, documented code
+- README with usage examples
+- Requirements.txt
+- Reproducible experiments
 
 2. **Technical Report:**
-   - **Introduction**: Problem motivation
-   - **Related Work**: RMI, CARMI, other learned indexes
-   - **Method**: Your adaptive approach
-   - **Experiments**: Comprehensive results
-   - **Analysis**: When/why adaptation helps
-   - **Limitations**: Honest assessment
-   - **Future Work**: Extensions
+- **Introduction**: Problem motivation
+- **Related Work**: RMI, CARMI, other learned indexes
+- **Method**: Your adaptive approach
+- **Experiments**: Comprehensive results
+- **Analysis**: When/why adaptation helps
+- **Limitations**: Honest assessment
+- **Future Work**: Extensions
 
 3. **Benchmark Results:**
-   - JSON with all metrics
-   - Visualizations (plots)
-   - Comparison tables
+- JSON with all metrics
+- Visualizations (plots)
+- Comparison tables
 
 4. **Presentation:**
-   - 15-20 slides
-   - Key insights
-   - Demo (if possible)
+- 15-20 slides
+- Key insights
+- Demo (if possible)
 
 ---
 
@@ -1074,17 +1074,17 @@ Your `06_RMI_final_implementation_radix.ipynb` has sophisticated **lower bound c
 **Why Lower Bound Matters:**
 ```
 Scenario:
-  Segment boundaries: [0, 1000], [1000, 2000], [2000, 3000]
-  Query: key = 999.5 (not in dataset)
-  
-  Model predicts: position = 995 (in segment 1)
-  Actual position: 1000 (first key in segment 2)
-  
-  Without correction:
+Segment boundaries: [0, 1000], [1000, 2000], [2000, 3000]
+Query: key = 999.5 (not in dataset)
+
+Model predicts: position = 995 (in segment 1)
+Actual position: 1000 (first key in segment 2)
+
+Without correction:
     Search range: [995 - error, 995 + error]
     Might miss the key if it's actually at position 1000!
-  
-  With correction:
+
+With correction:
     Error bound is adjusted to include boundary cases
 ```
 
@@ -1108,8 +1108,8 @@ def handle_empty_segment(segment_idx, lower_bound_corrections):
 **B. Boundary Keys**
 ```python
 def compute_error_bounds_with_boundaries(model, segment_data, 
-                                          prev_segment_last_key,
-                                          next_segment_first_key):
+                                        prev_segment_last_key,
+                                        next_segment_first_key):
     """
     Error bounds must account for queries that fall
     just outside segment boundaries
@@ -2029,11 +2029,11 @@ python experiments/05_comprehensive_benchmark.py --datasets all --output results
 If you use this work, please cite:
 ```bibtex
 @misc{your_name_2025_adaptive_rmi,
-  author = {Your Name},
-  title = {Meta-Learning-Based Adaptive Model Selection for Learned Indexes},
-  year = {2025},
-  institution = {Your University},
-  course = {DSL501 - Machine Learning}
+author = {Your Name},
+title = {Meta-Learning-Based Adaptive Model Selection for Learned Indexes},
+year = {2025},
+institution = {Your University},
+course = {DSL501 - Machine Learning}
 }
 ```
 
@@ -2055,164 +2055,164 @@ TITLE PAGE
 - Abstract (250 words max)
 
 1. INTRODUCTION (2-3 pages)
-   1.1 Motivation
-       - Limitations of traditional indexing (B-Trees)
-       - Learned indexes breakthrough (Kraska et al. 2018)
-       - Problem: One model doesn't fit all patterns
-   
-   1.2 Research Question
-       - Can meta-learning adaptively select models per segment?
-       - Target: 15-25% improvement over static learned indexes
-   
-   1.3 Contributions
-       - Novel meta-learning framework for learned indexes
-       - Comprehensive feature engineering for data patterns
-       - Extensive evaluation on synthetic and real-world data
-   
-   1.4 Organization
-       - Paper structure overview
+1.1 Motivation
+    - Limitations of traditional indexing (B-Trees)
+    - Learned indexes breakthrough (Kraska et al. 2018)
+    - Problem: One model doesn't fit all patterns
+
+1.2 Research Question
+    - Can meta-learning adaptively select models per segment?
+    - Target: 15-25% improvement over static learned indexes
+
+1.3 Contributions
+    - Novel meta-learning framework for learned indexes
+    - Comprehensive feature engineering for data patterns
+    - Extensive evaluation on synthetic and real-world data
+
+1.4 Organization
+    - Paper structure overview
 
 2. BACKGROUND & RELATED WORK (3-4 pages)
-   2.1 Learned Index Structures
-       - RMI (Recursive Model Index) - Kraska et al. 2018
-       - PGM-Index - Ferragina & Vinciguerra 2020
-       - FITing-Tree - Galakatos et al. 2019
-   
-   2.2 Adaptive Learned Indexes
-       - CARMI (Cache-aware Recursive Model Index)
-       - Dynamic learned indexes
-       - Limitations of existing approaches
-   
-   2.3 Meta-Learning
-       - Model selection problem
-       - Meta-features for algorithm selection
-       - Random Forests for meta-learning
+2.1 Learned Index Structures
+    - RMI (Recursive Model Index) - Kraska et al. 2018
+    - PGM-Index - Ferragina & Vinciguerra 2020
+    - FITing-Tree - Galakatos et al. 2019
+
+2.2 Adaptive Learned Indexes
+    - CARMI (Cache-aware Recursive Model Index)
+    - Dynamic learned indexes
+    - Limitations of existing approaches
+
+2.3 Meta-Learning
+    - Model selection problem
+    - Meta-features for algorithm selection
+    - Random Forests for meta-learning
 
 3. METHODOLOGY (5-6 pages)
-   3.1 System Architecture
-       - Overall design diagram
-       - Component interaction
-   
-   3.2 Feature Engineering
-       - 15 statistical features (Table 1)
-       - Feature extraction algorithm
-       - Computational complexity analysis
-   
-   3.3 Model Zoo
-       - 5 candidate models with characteristics (Table 2)
-       - Training algorithms
-       - Prediction complexity
-   
-   3.4 Meta-Learner Training
-       - Synthetic dataset generation (50+ patterns)
-       - Ground truth labeling procedure
-       - Random Forest configuration
-       - Cross-validation strategy
-   
-   3.5 Adaptive RMI Construction
-       - Build algorithm (Algorithm 1)
-       - Lower bound correction integration
-       - Error bound computation
-   
-   3.6 Query Processing
-       - Lookup algorithm (Algorithm 2)
-       - Error bound usage
-       - Complexity analysis: O(log n) worst case
+3.1 System Architecture
+    - Overall design diagram
+    - Component interaction
+
+3.2 Feature Engineering
+    - 15 statistical features (Table 1)
+    - Feature extraction algorithm
+    - Computational complexity analysis
+
+3.3 Model Zoo
+    - 5 candidate models with characteristics (Table 2)
+    - Training algorithms
+    - Prediction complexity
+
+3.4 Meta-Learner Training
+    - Synthetic dataset generation (50+ patterns)
+    - Ground truth labeling procedure
+    - Random Forest configuration
+    - Cross-validation strategy
+
+3.5 Adaptive RMI Construction
+    - Build algorithm (Algorithm 1)
+    - Lower bound correction integration
+    - Error bound computation
+
+3.6 Query Processing
+    - Lookup algorithm (Algorithm 2)
+    - Error bound usage
+    - Complexity analysis: O(log n) worst case
 
 4. EXPERIMENTAL SETUP (2-3 pages)
-   4.1 Datasets
-       - Synthetic: 7 base patterns + 50 hybrid (Table 3)
-       - Real-world: SOSD benchmark (books, fb, osm, wiki)
-   
-   4.2 Baselines
-       - Binary Search
-       - B-Tree
-       - Standard RMI (linear models only)
-       - Standard RMI (polynomial models only)
-   
-   4.3 Metrics
-       - Primary: Lookup latency (mean, median, 95th, 99th percentile)
-       - Secondary: Build time, memory overhead, prediction accuracy
-   
-   4.4 Experimental Environment
-       - Hardware: CPU, RAM, OS
-       - Software: Python 3.9, scikit-learn 1.0
-       - Reproducibility: Random seeds, code availability
+4.1 Datasets
+    - Synthetic: 7 base patterns + 50 hybrid (Table 3)
+    - Real-world: SOSD benchmark (books, fb, osm, wiki)
+
+4.2 Baselines
+    - Binary Search
+    - B-Tree
+    - Standard RMI (linear models only)
+    - Standard RMI (polynomial models only)
+
+4.3 Metrics
+    - Primary: Lookup latency (mean, median, 95th, 99th percentile)
+    - Secondary: Build time, memory overhead, prediction accuracy
+
+4.4 Experimental Environment
+    - Hardware: CPU, RAM, OS
+    - Software: Python 3.9, scikit-learn 1.0
+    - Reproducibility: Random seeds, code availability
 
 5. RESULTS (4-5 pages)
-   5.1 Meta-Learner Performance
-       - Training accuracy: 87.3% (Table 4)
-       - Confusion matrix (Figure 1)
-       - Feature importance (Figure 2)
-       - Per-pattern accuracy (Table 5)
-   
-   5.2 Lookup Performance
-       - Synthetic datasets (Figure 3, Table 6)
-       - Real-world datasets (Figure 4, Table 7)
-       - Statistical significance tests (p-values)
-   
-   5.3 Memory Overhead
-       - Component breakdown (Figure 5)
-       - Comparison to baseline (Table 8)
-       - Result: 11.4% average overhead ✅
-   
-   5.4 Build Time Analysis
-       - Time per component (Figure 6)
-       - Scalability with dataset size (Figure 7)
-   
-   5.5 Ablation Studies
-       - Impact of number of features (Figure 8)
-       - Effect of branching factor (Figure 9)
-       - Model selection accuracy vs speedup (Figure 10)
+5.1 Meta-Learner Performance
+    - Training accuracy: 87.3% (Table 4)
+    - Confusion matrix (Figure 1)
+    - Feature importance (Figure 2)
+    - Per-pattern accuracy (Table 5)
+
+5.2 Lookup Performance
+    - Synthetic datasets (Figure 3, Table 6)
+    - Real-world datasets (Figure 4, Table 7)
+    - Statistical significance tests (p-values)
+
+5.3 Memory Overhead
+    - Component breakdown (Figure 5)
+    - Comparison to baseline (Table 8)
+    - Result: 11.4% average overhead ✅
+
+5.4 Build Time Analysis
+    - Time per component (Figure 6)
+    - Scalability with dataset size (Figure 7)
+
+5.5 Ablation Studies
+    - Impact of number of features (Figure 8)
+    - Effect of branching factor (Figure 9)
+    - Model selection accuracy vs speedup (Figure 10)
 
 6. ANALYSIS & DISCUSSION (3-4 pages)
-   6.1 When Does Adaptation Help?
-       - Non-linear patterns benefit most (Figure 11)
-       - Mixed patterns show consistent gains
-       - Uniform data shows minimal overhead
-   
-   6.2 Model Selection Patterns
-       - Linear models: 45% of segments
-       - Polynomial: 30%
-       - Cubic: 15%
-       - Decision Tree: 8%
-       - Neural Net: 2%
-       - Interpretation of distribution
-   
-   6.3 Error Bound Analysis
-       - Error bounds by model type (Figure 12)
-       - Relationship to prediction accuracy
-       - Impact on search range
-   
-   6.4 Comparison to Related Work
-       - vs. CARMI: Similar accuracy, lower overhead
-       - vs. Static RMI: Significant speedup
-       - Trade-offs discussion
-   
-   6.5 Limitations
-       - Meta-learner training overhead (one-time cost)
-       - Limited to read-only workloads (no updates)
-       - Single-dimensional keys only
-       - Feature extraction complexity
+6.1 When Does Adaptation Help?
+    - Non-linear patterns benefit most (Figure 11)
+    - Mixed patterns show consistent gains
+    - Uniform data shows minimal overhead
+
+6.2 Model Selection Patterns
+    - Linear models: 45% of segments
+    - Polynomial: 30%
+    - Cubic: 15%
+    - Decision Tree: 8%
+    - Neural Net: 2%
+    - Interpretation of distribution
+
+6.3 Error Bound Analysis
+    - Error bounds by model type (Figure 12)
+    - Relationship to prediction accuracy
+    - Impact on search range
+
+6.4 Comparison to Related Work
+    - vs. CARMI: Similar accuracy, lower overhead
+    - vs. Static RMI: Significant speedup
+    - Trade-offs discussion
+
+6.5 Limitations
+    - Meta-learner training overhead (one-time cost)
+    - Limited to read-only workloads (no updates)
+    - Single-dimensional keys only
+    - Feature extraction complexity
 
 7. CONCLUSION (1-2 pages)
-   7.1 Summary of Contributions
-       - Meta-learning framework for learned indexes
-       - 200% average speedup over baseline ✅
-       - <15% memory overhead ✅
-       - Consistent gains across datasets ✅
-   
-   7.2 Key Insights
-       - No single model optimal for all patterns
-       - Simple features effectively discriminate patterns
-       - Meta-learning overhead is negligible at query time
-   
-   7.3 Future Work
-       - Extension to multi-dimensional indexes
-       - Online meta-learning with query feedback
-       - Support for insertions/deletions
-       - GPU acceleration
-       - Integration with database systems
+7.1 Summary of Contributions
+    - Meta-learning framework for learned indexes
+    - 200% average speedup over baseline ✅
+    - <15% memory overhead ✅
+    - Consistent gains across datasets ✅
+
+7.2 Key Insights
+    - No single model optimal for all patterns
+    - Simple features effectively discriminate patterns
+    - Meta-learning overhead is negligible at query time
+
+7.3 Future Work
+    - Extension to multi-dimensional indexes
+    - Online meta-learning with query feedback
+    - Support for insertions/deletions
+    - GPU acceleration
+    - Integration with database systems
 
 REFERENCES (2-3 pages)
 - 20+ citations (RMI, CARMI, meta-learning, related work)
@@ -2247,10 +2247,10 @@ SLIDE 4: Research Question
 
 SLIDE 5: Our Approach - Overview
 - Diagram: Meta-Learning Framework
-  1. Extract features from data segments
-  2. Meta-learner predicts optimal model
-  3. Build adaptive RMI with mixed models
-  4. Query using selected models
+1. Extract features from data segments
+2. Meta-learner predicts optimal model
+3. Build adaptive RMI with mixed models
+4. Query using selected models
 
 SLIDE 6: Feature Engineering
 - 15 statistical features
@@ -2270,14 +2270,14 @@ SLIDE 8: Meta-Learner
 
 SLIDE 9: Adaptive RMI Architecture
 - Diagram showing:
-  - Top model (routing)
-  - Leaf models (mixed types based on meta-learner)
-  - Query path
+- Top model (routing)
+- Leaf models (mixed types based on meta-learner)
+- Query path
 
 SLIDE 10: Experimental Setup
 - Datasets:
-  - Synthetic: 7 base + 50 hybrid patterns
-  - Real-world: SOSD benchmark (200M records each)
+- Synthetic: 7 base + 50 hybrid patterns
+- Real-world: SOSD benchmark (200M records each)
 - Baselines: Binary Search, B-Tree, Static RMI
 - Metrics: Latency, Memory, Accuracy
 
@@ -2317,12 +2317,12 @@ SLIDE 17: Key Insights
 
 SLIDE 18: Limitations & Future Work
 - Limitations:
-  - Read-only (no updates)
-  - 1D keys only
+- Read-only (no updates)
+- 1D keys only
 - Future:
-  - Multi-dimensional indexes
-  - Online learning
-  - Dynamic workloads
+- Multi-dimensional indexes
+- Online learning
+- Dynamic workloads
 
 SLIDE 19: Contributions
 - Novel meta-learning framework for learned indexes
@@ -2343,89 +2343,89 @@ SLIDE 20: Questions?
 ### **✅ Technical Requirements**
 
 - [ ] **Meta-learner accuracy >85%**
-  - Achieved: ____%
-  - Validation strategy: K-fold cross-validation
-  - Statistical test: Confidence intervals
+- Achieved: ____%
+- Validation strategy: K-fold cross-validation
+- Statistical test: Confidence intervals
 
 - [ ] **Speedup 15-25% over baseline**
-  - Achieved: ____%
-  - Baseline: Standard RMI with linear models
-  - Statistical significance: p < 0.05
+- Achieved: ____%
+- Baseline: Standard RMI with linear models
+- Statistical significance: p < 0.05
 
 - [ ] **Memory overhead <15%**
-  - Achieved: ____%
-  - Measurement: Serialized size comparison
-  - Breakdown by component
+- Achieved: ____%
+- Measurement: Serialized size comparison
+- Breakdown by component
 
 - [ ] **Consistent gains across datasets**
-  - Tested on: ___ synthetic + ___ real-world datasets
-  - Wins on ___/___  datasets
-  - No catastrophic failures
+- Tested on: ___ synthetic + ___ real-world datasets
+- Wins on ___/___  datasets
+- No catastrophic failures
 
 ### **✅ Reproducibility Requirements**
 
 - [ ] **All random seeds set**
-  - Python: random.seed(42)
-  - NumPy: np.random.seed(42)
-  - Scikit-learn: random_state=42
+- Python: random.seed(42)
+- NumPy: np.random.seed(42)
+- Scikit-learn: random_state=42
 
 - [ ] **Complete requirements.txt**
-  - All dependencies listed with versions
-  - Tested on fresh virtual environment
+- All dependencies listed with versions
+- Tested on fresh virtual environment
 
 - [ ] **Reproducible experiments**
-  - Scripts runnable with single command
-  - Same results on re-run (within statistical variance)
+- Scripts runnable with single command
+- Same results on re-run (within statistical variance)
 
 - [ ] **Code documentation**
-  - Docstrings for all functions
-  - Comments explaining non-obvious logic
-  - README with clear instructions
+- Docstrings for all functions
+- Comments explaining non-obvious logic
+- README with clear instructions
 
 ### **✅ Evaluation Requirements**
 
 - [ ] **Comprehensive baseline comparison**
-  - Binary search
-  - B-Tree
-  - Static RMI (linear)
-  - Static RMI (polynomial)
+- Binary search
+- B-Tree
+- Static RMI (linear)
+- Static RMI (polynomial)
 
 - [ ] **Statistical validation**
-  - Confidence intervals reported
-  - Significance tests (Mann-Whitney U)
-  - Effect sizes (Cohen's d)
+- Confidence intervals reported
+- Significance tests (Mann-Whitney U)
+- Effect sizes (Cohen's d)
 
 - [ ] **Cross-dataset validation**
-  - Train/val/test split clear
-  - No data leakage
-  - Generalization demonstrated
+- Train/val/test split clear
+- No data leakage
+- Generalization demonstrated
 
 - [ ] **Ablation studies**
-  - Impact of key hyperparameters
-  - Feature importance analysis
-  - Model zoo composition
+- Impact of key hyperparameters
+- Feature importance analysis
+- Model zoo composition
 
 ### **✅ Documentation Requirements**
 
 - [ ] **Technical report (15-20 pages)**
-  - Clear methodology
-  - Complete results
-  - Honest limitations discussion
+- Clear methodology
+- Complete results
+- Honest limitations discussion
 
 - [ ] **Code repository**
-  - Well-organized structure
-  - README with examples
-  - Clean, readable code
+- Well-organized structure
+- README with examples
+- Clean, readable code
 
 - [ ] **Presentation (15-20 slides)**
-  - Clear visuals
-  - Key insights highlighted
-  - Demo-ready (if possible)
+- Clear visuals
+- Key insights highlighted
+- Demo-ready (if possible)
 
 - [ ] **Experimental artifacts**
-  - Trained meta-learner saved
-  - All benchmark results saved
-  - Figures/tables generated
+- Trained meta-learner saved
+- All benchmark results saved
+- Figures/tables generated
 
 ---
 

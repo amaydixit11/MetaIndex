@@ -1,0 +1,26 @@
+================================================================================
+COMPREHENSIVE PROFILING REPORT
+================================================================================
+
+✓ BEST OVERALL MODEL (by MAE): decision_tree
+  Average MAE: 127.08
+
+✓ FASTEST MODEL: robust_linear
+  Prediction time: 0.37 μs
+
+✓ MOST ROBUST TO NOISE: cubic_spline
+  Noise sensitivity: 0.89x
+
+✓ MOST ROBUST TO OUTLIERS: cubic_spline
+  Outlier sensitivity: 1.08x
+
+================================================================================
+BEST MODEL PER PATTERN:
+--------------------------------------------------------------------------------
+uniform         → robust_linear        (MAE: 0.00)
+quadratic       → cubic_spline         (MAE: 100.50)
+cubic           → cubic_spline         (MAE: 100.50)
+step            → linear               (MAE: 50.00)
+exponential     → cubic_spline         (MAE: 100.50)
+clustered       → robust_linear        (MAE: 47.00)
+================================================================================
