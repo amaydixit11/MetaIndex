@@ -26,6 +26,9 @@ sys.path.append('src')
 from adaptive_rmi import AdaptiveRMI
 from model_zoo import LinearModel, PolynomialModel
 
+from scipy import stats
+
+from adaptive_rmi import OptimizedAdaptiveRMI
 
 @dataclass
 class BenchmarkResult:
@@ -484,6 +487,249 @@ def run_phase3_benchmark():
     
     print("\n✓ Phase 3 benchmark complete!")
 
+class ComprehensiveBenchmark:
+    """Fixed benchmark with proper error handling."""
+    
+    def __init__(self, output_dir: str = 'results/final'):
+        self.output_dir = Path(output_dir)
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        self.results = []
+    
+    def benchmark_dataset(self, dataset_name: str, keys: np.ndarray, 
+                         positions: np.ndarray, num_segments: int = 1000):
+        """Benchmark all methods on one dataset."""
+        
+        print(f"\n{'='*70}")
+        print(f"BENCHMARKING: {dataset_name}")
+        print(f"Size: {len(keys):,} keys")
+        print(f"{'='*70}")
+        
+        # Generate test queries
+        np.random.seed(42)
+        test_indices = np.random.choice(len(keys), size=min(1000, len(keys)//10), replace=False)
+        test_keys = keys[test_indices]
+        
+        # 1. Adaptive RMI
+        print("\n[1/3] Adaptive RMI...")
+        try:
+            rmi = OptimizedAdaptiveRMI()
+            rmi.build(keys, positions, num_segments)
+            result = self._benchmark_method('Adaptive RMI', rmi, test_keys, keys, dataset_name, len(keys))
+            result.model_distribution = rmi.model_selection_counts
+            self.results.append(result)
+        except Exception as e:
+            print(f"  ✗ Failed: {e}")
+        
+        # 2. Standard RMI (Linear)
+        print("\n[2/3] Standard RMI (Linear)...")
+        try:
+            std_rmi = self._build_standard_rmi(keys, positions, num_segments, 'linear')
+            result = self._benchmark_method('Standard RMI (Linear)', std_rmi, test_keys, keys, dataset_name, len(keys))
+            self.results.append(result)
+        except Exception as e:
+            print(f"  ✗ Failed: {e}")
+        
+        # 3. Binary Search
+        print("\n[3/3] Binary Search...")
+        try:
+            result = self._benchmark_binary_search(test_keys, keys, dataset_name, len(keys))
+            self.results.append(result)
+        except Exception as e:
+            print(f"  ✗ Failed: {e}")
+    
+    def _benchmark_method(self, name, index, test_keys, keys, dataset_name, dataset_size):
+        """Benchmark one method."""
+        times = []
+        successes = 0
+        errors = []
+        
+        for key in test_keys:
+            start = time.perf_counter()
+            pos, found = index.lookup(key)
+            elapsed = (time.perf_counter() - start) * 1e6  # microseconds
+            
+            times.append(elapsed)
+            if found:
+                successes += 1
+                actual = np.searchsorted(keys, key)
+                errors.append(abs(pos - actual))
+        
+        return BenchmarkResult(
+            dataset_name=dataset_name,
+            method_name=name,
+            dataset_size=dataset_size,
+            build_time_s=index.build_time,
+            avg_lookup_time_us=np.mean(times),
+            median_lookup_time_us=np.median(times),
+            p95_lookup_time_us=np.percentile(times, 95),
+            p99_lookup_time_us=np.percentile(times, 99),
+            success_rate=100 * successes / len(test_keys),
+            avg_error=np.mean(errors) if errors else 0
+        )
+    
+    def _build_standard_rmi(self, keys, positions, num_segments, model_type):
+        """Build standard RMI for comparison."""
+        class StandardRMI:
+            def __init__(self):
+                self.build_time = 0
+            
+            def build(self):
+                start = time.time()
+                self.top = LinearModel()
+                self.top.fit(keys, positions * num_segments / len(keys))
+                
+                # Partition
+                preds = self.top.predict_batch(keys).astype(int)
+                preds = np.clip(preds, 0, num_segments - 1)
+                
+                self.leafs = []
+                for i in range(num_segments):
+                    mask = (preds == i)
+                    if np.sum(mask) > 0:
+                        model = LinearModel()
+                        model.fit(keys[mask], positions[mask])
+                        self.leafs.append((model, 100))  # Fixed error bound
+                    else:
+                        model = LinearModel()
+                        model.fit(np.array([0.0]), np.array([0]))
+                        self.leafs.append((model, 0))
+                
+                self.build_time = time.time() - start
+            
+            def lookup(self, key):
+                seg = int(self.top.predict(key))
+                seg = min(len(self.leafs) - 1, max(0, seg))
+                model, err = self.leafs[seg]
+                pred = int(model.predict(key))
+                
+                lower = max(0, pred - err)
+                upper = min(len(keys) - 1, pred + err)
+                pos = np.searchsorted(keys[lower:upper+1], key)
+                actual = lower + pos
+                
+                return actual, (actual < len(keys) and keys[actual] == key)
+        
+        rmi = StandardRMI()
+        rmi.build()
+        return rmi
+    
+    def _benchmark_binary_search(self, test_keys, keys, dataset_name, dataset_size):
+        """Benchmark binary search."""
+        times = []
+        for key in test_keys:
+            start = time.perf_counter()
+            pos = np.searchsorted(keys, key)
+            elapsed = (time.perf_counter() - start) * 1e6
+            times.append(elapsed)
+        
+        return BenchmarkResult(
+            dataset_name=dataset_name,
+            method_name='Binary Search',
+            dataset_size=dataset_size,
+            build_time_s=0,
+            avg_lookup_time_us=np.mean(times),
+            median_lookup_time_us=np.median(times),
+            p95_lookup_time_us=np.percentile(times, 95),
+            p99_lookup_time_us=np.percentile(times, 99),
+            success_rate=100.0,
+            avg_error=0
+        )
+    
+    def save_results(self):
+        """Save all results."""
+        df = pd.DataFrame([asdict(r) for r in self.results])
+        df.to_csv(self.output_dir / 'benchmark_results.csv', index=False)
+        
+        with open(self.output_dir / 'benchmark_results.json', 'w') as f:
+            json.dump([asdict(r) for r in self.results], f, indent=2)
+        
+        print(f"\n✓ Results saved to {self.output_dir}/")
+    
+    def statistical_analysis(self):
+        """Statistical significance testing."""
+        df = pd.DataFrame([asdict(r) for r in self.results])
+        
+        print("\n" + "="*70)
+        print("STATISTICAL ANALYSIS")
+        print("="*70)
+        
+        for dataset in df['dataset_name'].unique():
+            subset = df[df['dataset_name'] == dataset]
+            
+            adaptive = subset[subset['method_name'] == 'Adaptive RMI']['avg_lookup_time_us'].values
+            baseline = subset[subset['method_name'] == 'Binary Search']['avg_lookup_time_us'].values
+            
+            if len(adaptive) > 0 and len(baseline) > 0:
+                speedup = baseline[0] / adaptive[0]
+                print(f"\n{dataset}:")
+                print(f"  Speedup: {speedup:.2f}x")
+                print(f"  Adaptive: {adaptive[0]:.2f} μs")
+                print(f"  Binary: {baseline[0]:.2f} μs")
+
+
+# RUN BENCHMARK
+def run_full_benchmark():
+    """Run on synthetic + real datasets."""
+    benchmark = ComprehensiveBenchmark()
+    
+    datasets = {}
+    
+    # Linear
+    keys = np.linspace(0, 1000000, 50000)
+    datasets['linear'] = (keys, np.arange(50000))
+    
+    # Quadratic
+    x = np.linspace(0, 100, 50000)
+    keys = x ** 2
+    keys = (keys - keys.min()) / (keys.max() - keys.min()) * 1000000
+    datasets['quadratic'] = (keys, np.arange(50000))
+    
+    # Clustered
+    all_keys = []
+    for i in range(4):
+        center = i * 300000 + 100000
+        cluster_keys = np.random.normal(center, 20000, 12500)
+        all_keys.extend(cluster_keys)
+    keys = np.sort(np.array(all_keys))
+    datasets['clustered'] = (keys, np.arange(50000))
+    
+        # --- Load real SOSD datasets ---
+    sosd_dir = Path("./sosd_data")
+
+    if sosd_dir.exists():
+        print("\nLoading SOSD datasets...\n")
+
+        for file in sosd_dir.iterdir():
+            if file.is_file() and (
+                "uint64" in file.name or "uint32" in file.name or "f64" in file.name
+            ):
+                print(f"\nFound SOSD file: {file.name}")
+
+                # Load dataset using the same loader from Phase 2
+                data_list = load_binary_dataset(str(file), max_records=500000)  
+                # <-- Change max_records as per RAM
+
+                # Convert list[(key,pos)] → np arrays
+                keys = np.array([k for k, _ in data_list], dtype=np.float64)
+                positions = np.arange(len(keys), dtype=np.int64)
+
+                dataset_name = file.stem
+                datasets[dataset_name] = (keys, positions)
+
+        print("\n✓ SOSD datasets loaded.")
+    else:
+        print("\nNo SOSD datasets found in ./sosd_data")
+    
+    for name, data in datasets.items():
+        if data:
+            benchmark.benchmark_dataset(name, data[0], data[1])
+    
+    benchmark.save_results()
+    benchmark.statistical_analysis()
+
 
 if __name__ == "__main__":
-    run_phase3_benchmark()
+    run_full_benchmark()
+    
+# if __name__ == "__main__":
+#     run_phase3_benchmark()

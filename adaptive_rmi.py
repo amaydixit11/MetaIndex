@@ -447,3 +447,168 @@ class AdaptiveRMI:
             'max_error_bound': max([s.error_bound for s in self.segments]),
             'total_keys': len(self.keys)
         }
+
+
+class OptimizedAdaptiveRMI:
+    """OPTIMIZED Adaptive RMI - Fast Build"""
+    
+    def __init__(self, meta_learner_path: str = 'models/meta_learner.pkl',
+                 scaler_path: str = 'models/feature_scaler.pkl'):
+        self.meta_learner = joblib.load(meta_learner_path)
+        self.scaler = joblib.load(scaler_path)
+        self.feature_extractor = FeatureExtractor()
+        
+        self.model_classes = {
+            'linear': LinearModel,
+            'polynomial_2': lambda: PolynomialModel(degree=2),
+            'polynomial_3': lambda: PolynomialModel(degree=3),
+            'cubic_spline': CubicSplineModel,
+            'robust_linear': RobustLinearModel,
+            'decision_tree': DecisionTreeModel
+        }
+        
+        self.top_model = None
+        self.segments: List[SegmentInfo] = []
+        self.keys = None
+        self.positions = None
+        self.build_time = 0.0
+        self.model_selection_counts = {}
+    
+    def build(self, keys: np.ndarray, positions: np.ndarray, num_segments: int = 1000):
+        """OPTIMIZED build with batch processing."""
+        start_time = time.time()
+        
+        self.keys = keys
+        self.positions = positions
+        n = len(keys)
+        
+        print(f"\n{'='*70}")
+        print(f"BUILDING OPTIMIZED ADAPTIVE RMI")
+        print(f"{'='*70}")
+        print(f"Dataset: {n:,} keys, {num_segments} segments")
+        
+        # Step 1: Train top model
+        print("\n[1/4] Training top model...")
+        self.top_model = LinearModel()
+        self.top_model.fit(keys, positions * num_segments / n)
+        
+        # Step 2: Partition (vectorized)
+        print("[2/4] Partitioning data...")
+        segments_data = self._partition_fast(keys, positions, num_segments)
+        
+        # Step 3: BATCH feature extraction (KEY OPTIMIZATION)
+        print("[3/4] Extracting features (batch)...")
+        features_matrix = self._extract_features_batch(segments_data)
+        
+        # Step 4: Meta-learning (vectorized predictions)
+        print("[4/4] Meta-learning & training models...")
+        self._train_models_batch(segments_data, features_matrix)
+        
+        self.build_time = time.time() - start_time
+        
+        avg_error = np.mean([s.error_bound for s in self.segments])
+        print(f"\n{'='*70}")
+        print(f"BUILD COMPLETE: {self.build_time:.2f}s")
+        print(f"Avg error bound: {avg_error:.1f}")
+        print(f"Model distribution:")
+        for model, count in sorted(self.model_selection_counts.items()):
+            print(f"  {model}: {count}")
+        print(f"{'='*70}\n")
+    
+    def _partition_fast(self, keys, positions, num_segments):
+        """Vectorized partitioning."""
+        # Predict all segment assignments at once
+        predictions = self.top_model.predict_batch(keys).astype(int)
+        predictions = np.clip(predictions, 0, num_segments - 1)
+        
+        segments = []
+        for seg_id in range(num_segments):
+            mask = (predictions == seg_id)
+            seg_keys = keys[mask]
+            seg_pos = positions[mask]
+            segments.append((seg_keys, seg_pos))
+        
+        return segments
+    
+    def _extract_features_batch(self, segments_data):
+        """BATCH feature extraction - KEY OPTIMIZATION."""
+        # Extract all features at once
+        features_list = []
+        for seg_keys, seg_pos in segments_data:
+            if len(seg_keys) < 10:
+                # Empty/small segment - default features
+                features_list.append(np.zeros(15))
+            else:
+                features = self.feature_extractor.extract_segment_features(seg_keys, seg_pos)
+                features_list.append([features[name] for name in self.feature_extractor.get_feature_names()])
+        
+        return np.array(features_list)
+    
+    def _train_models_batch(self, segments_data, features_matrix):
+        """Train models with batch predictions."""
+        # Scale all features at once
+        features_scaled = self.scaler.transform(features_matrix)
+        
+        # Predict all models at once (vectorized)
+        predicted_models = self.meta_learner.predict(features_scaled)
+        
+        # Train each model
+        for seg_id, (seg_keys, seg_pos) in enumerate(segments_data):
+            model_type = predicted_models[seg_id]
+            
+            # Track selection
+            self.model_selection_counts[model_type] = \
+                self.model_selection_counts.get(model_type, 0) + 1
+            
+            # Handle empty segments
+            if len(seg_keys) < 10:
+                model = LinearModel()
+                model.fit(np.array([0.0]), np.array([0]))
+                self.segments.append(SegmentInfo(
+                    segment_id=seg_id, model_type='linear', model=model,
+                    error_bound=0, start_pos=0, end_pos=0
+                ))
+                continue
+            
+            # Train selected model
+            model_class = self.model_classes.get(model_type, LinearModel)
+            model = model_class()
+            model.fit(seg_keys, seg_pos)
+            
+            # Compute error bound
+            predictions = model.predict_batch(seg_keys)
+            errors = np.abs(predictions - seg_pos)
+            error_bound = int(np.percentile(errors, 99)) + 1
+            
+            self.segments.append(SegmentInfo(
+                segment_id=seg_id, model_type=model_type, model=model,
+                error_bound=error_bound,
+                start_pos=int(seg_pos[0]) if len(seg_pos) > 0 else 0,
+                end_pos=int(seg_pos[-1]) if len(seg_pos) > 0 else 0,
+                first_key=float(seg_keys[0]) if len(seg_keys) > 0 else None,
+                last_key=float(seg_keys[-1]) if len(seg_keys) > 0 else None
+            ))
+    
+    def lookup(self, key: float) -> Tuple[int, bool]:
+        """Lookup with correct error bounds."""
+        # Route to segment
+        segment_pred = self.top_model.predict(key)
+        segment_id = min(len(self.segments) - 1, max(0, int(segment_pred)))
+        
+        segment = self.segments[segment_id]
+        
+        # Predict position
+        predicted_pos = int(segment.model.predict(key))
+        
+        # Binary search in bounded range
+        error_bound = segment.error_bound
+        lower = max(0, predicted_pos - error_bound)
+        upper = min(len(self.keys) - 1, predicted_pos + error_bound)
+        
+        # Binary search
+        pos = np.searchsorted(self.keys[lower:upper+1], key)
+        actual_pos = lower + pos
+        
+        if actual_pos < len(self.keys) and self.keys[actual_pos] == key:
+            return actual_pos, True
+        return predicted_pos, False

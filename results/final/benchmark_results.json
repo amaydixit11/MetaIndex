@@ -1,0 +1,218 @@
+[
+  {
+    "dataset_name": "linear",
+    "method_name": "Adaptive RMI",
+    "dataset_size": 50000,
+    "build_time_s": 1.876142978668213,
+    "avg_lookup_time_us": 4.21319977613166,
+    "median_lookup_time_us": 4.0000013541430235,
+    "p95_lookup_time_us": 7.104995893314476,
+    "p99_lookup_time_us": 9.10301110707223,
+    "success_rate": 100.0,
+    "avg_error": 0.0,
+    "model_distribution": {
+      "linear": 1000
+    }
+  },
+  {
+    "dataset_name": "linear",
+    "method_name": "Standard RMI (Linear)",
+    "dataset_size": 50000,
+    "build_time_s": 0.4741041660308838,
+    "avg_lookup_time_us": 2.7553994732443243,
+    "median_lookup_time_us": 2.2999884095042944,
+    "p95_lookup_time_us": 4.8000074457377195,
+    "p99_lookup_time_us": 6.3999908161349595,
+    "success_rate": 100.0,
+    "avg_error": 0.0,
+    "model_distribution": null
+  },
+  {
+    "dataset_name": "linear",
+    "method_name": "Binary Search",
+    "dataset_size": 50000,
+    "build_time_s": 0,
+    "avg_lookup_time_us": 1.521300058811903,
+    "median_lookup_time_us": 1.300009898841381,
+    "p95_lookup_time_us": 3.0999945010989904,
+    "p99_lookup_time_us": 3.4999975468963385,
+    "success_rate": 100.0,
+    "avg_error": 0,
+    "model_distribution": null
+  },
+  {
+    "dataset_name": "quadratic",
+    "method_name": "Adaptive RMI",
+    "dataset_size": 50000,
+    "build_time_s": 1.7478983402252197,
+    "avg_lookup_time_us": 64.75399964256212,
+    "median_lookup_time_us": 63.10001481324434,
+    "p95_lookup_time_us": 71.80502143455669,
+    "p99_lookup_time_us": 90.10301640955731,
+    "success_rate": 99.9,
+    "avg_error": 0.0,
+    "model_distribution": {
+      "robust_linear": 187,
+      "polynomial_3": 309,
+      "polynomial_2": 504
+    }
+  },
+  {
+    "dataset_name": "quadratic",
+    "method_name": "Standard RMI (Linear)",
+    "dataset_size": 50000,
+    "build_time_s": 0.25916266441345215,
+    "avg_lookup_time_us": 2.035699784755707,
+    "median_lookup_time_us": 1.9999861251562834,
+    "p95_lookup_time_us": 2.3999891709536314,
+    "p99_lookup_time_us": 2.900992985814809,
+    "success_rate": 99.7,
+    "avg_error": 0.0,
+    "model_distribution": null
+  },
+  {
+    "dataset_name": "quadratic",
+    "method_name": "Binary Search",
+    "dataset_size": 50000,
+    "build_time_s": 0,
+    "avg_lookup_time_us": 1.1624000035226345,
+    "median_lookup_time_us": 1.100008375942707,
+    "p95_lookup_time_us": 1.300009898841381,
+    "p99_lookup_time_us": 1.6010121908038846,
+    "success_rate": 100.0,
+    "avg_error": 0,
+    "model_distribution": null
+  },
+  {
+    "dataset_name": "clustered",
+    "method_name": "Adaptive RMI",
+    "dataset_size": 50000,
+    "build_time_s": 0.7544035911560059,
+    "avg_lookup_time_us": 3.6345991247799248,
+    "median_lookup_time_us": 2.0999868866056204,
+    "p95_lookup_time_us": 2.7999922167509794,
+    "p99_lookup_time_us": 76.20899821631609,
+    "success_rate": 99.7,
+    "avg_error": 0.0,
+    "model_distribution": {
+      "robust_linear": 645,
+      "polynomial_3": 24,
+      "cubic_spline": 4,
+      "linear": 323,
+      "polynomial_2": 4
+    }
+  },
+  {
+    "dataset_name": "clustered",
+    "method_name": "Standard RMI (Linear)",
+    "dataset_size": 50000,
+    "build_time_s": 0.1606278419494629,
+    "avg_lookup_time_us": 2.040500665316358,
+    "median_lookup_time_us": 1.9999861251562834,
+    "p95_lookup_time_us": 2.3999891709536314,
+    "p99_lookup_time_us": 2.700020559132099,
+    "success_rate": 100.0,
+    "avg_error": 0.0,
+    "model_distribution": null
+  },
+  {
+    "dataset_name": "clustered",
+    "method_name": "Binary Search",
+    "dataset_size": 50000,
+    "build_time_s": 0,
+    "avg_lookup_time_us": 1.2922000314574689,
+    "median_lookup_time_us": 1.200009137392044,
+    "p95_lookup_time_us": 1.8999853637069464,
+    "p99_lookup_time_us": 2.3020172375254315,
+    "success_rate": 100.0,
+    "avg_error": 0,
+    "model_distribution": null
+  },
+  {
+    "dataset_name": "books_200M_uint64",
+    "method_name": "Adaptive RMI",
+    "dataset_size": 500000,
+    "build_time_s": 2.6791367530822754,
+    "avg_lookup_time_us": 2.2523998050019145,
+    "median_lookup_time_us": 2.1999876480549574,
+    "p95_lookup_time_us": 2.6999914553016424,
+    "p99_lookup_time_us": 3.0999945010989904,
+    "success_rate": 99.8,
+    "avg_error": 0.0,
+    "model_distribution": {
+      "linear": 952,
+      "robust_linear": 48
+    }
+  },
+  {
+    "dataset_name": "books_200M_uint64",
+    "method_name": "Standard RMI (Linear)",
+    "dataset_size": 500000,
+    "build_time_s": 1.0587515830993652,
+    "avg_lookup_time_us": 2.2955990862101316,
+    "median_lookup_time_us": 2.100015990436077,
+    "p95_lookup_time_us": 2.7999936719425023,
+    "p99_lookup_time_us": 3.700999077409505,
+    "success_rate": 100.0,
+    "avg_error": 0.0,
+    "model_distribution": null
+  },
+  {
+    "dataset_name": "books_200M_uint64",
+    "method_name": "Binary Search",
+    "dataset_size": 500000,
+    "build_time_s": 0,
+    "avg_lookup_time_us": 1.2884002062492073,
+    "median_lookup_time_us": 1.200009137392044,
+    "p95_lookup_time_us": 1.500011421740055,
+    "p99_lookup_time_us": 1.801013422664254,
+    "success_rate": 100.0,
+    "avg_error": 0,
+    "model_distribution": null
+  },
+  {
+    "dataset_name": "fb_200M_uint64",
+    "method_name": "Adaptive RMI",
+    "dataset_size": 500000,
+    "build_time_s": 2.731977939605713,
+    "avg_lookup_time_us": 7.969899714225903,
+    "median_lookup_time_us": 2.600019797682762,
+    "p95_lookup_time_us": 22.764994355383656,
+    "p99_lookup_time_us": 82.21598574891685,
+    "success_rate": 99.3,
+    "avg_error": 0.0,
+    "model_distribution": {
+      "robust_linear": 372,
+      "linear": 375,
+      "polynomial_2": 123,
+      "cubic_spline": 118,
+      "polynomial_3": 12
+    }
+  },
+  {
+    "dataset_name": "fb_200M_uint64",
+    "method_name": "Standard RMI (Linear)",
+    "dataset_size": 500000,
+    "build_time_s": 1.059790849685669,
+    "avg_lookup_time_us": 2.25909985601902,
+    "median_lookup_time_us": 2.0999868866056204,
+    "p95_lookup_time_us": 2.8999929782003164,
+    "p99_lookup_time_us": 4.1000021155923605,
+    "success_rate": 52.1,
+    "avg_error": 0.0,
+    "model_distribution": null
+  },
+  {
+    "dataset_name": "fb_200M_uint64",
+    "method_name": "Binary Search",
+    "dataset_size": 500000,
+    "build_time_s": 0,
+    "avg_lookup_time_us": 1.650100079132244,
+    "median_lookup_time_us": 1.200009137392044,
+    "p95_lookup_time_us": 1.8999853637069464,
+    "p99_lookup_time_us": 7.500998908653854,
+    "success_rate": 100.0,
+    "avg_error": 0,
+    "model_distribution": null
+  }
+]
