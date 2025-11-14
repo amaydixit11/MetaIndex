@@ -182,3 +182,20 @@ class FeatureExtractor:
         if len(keys) >= 2:
             features['mean_gap'] = float(np.mean(np.abs(np.diff(keys))))
         return features
+    
+    def extract_batch_parallel(self, segments, n_jobs=-1):
+        """Parallel feature extraction"""
+        from joblib import Parallel, delayed
+        
+        def extract_one(seg_data):
+            keys, positions = seg_data
+            return self.extract_segment_features(keys, positions)
+        
+        features_list = Parallel(n_jobs=n_jobs, backend='threading')(
+            delayed(extract_one)(seg) for seg in segments
+        )
+        
+        # Convert to matrix
+        X = np.array([[f[name] for name in self.feature_names] 
+                    for f in features_list])
+        return X

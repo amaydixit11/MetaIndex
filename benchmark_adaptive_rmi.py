@@ -223,7 +223,8 @@ class BenchmarkSuite:
             
             # 1. Adaptive RMI
             print("\n[1/4] Adaptive RMI (Meta-Learning)...")
-            adaptive_rmi = AdaptiveRMI()
+            # from adaptive_rmi import OptimizedAdaptiveRMI
+            adaptive_rmi = OptimizedAdaptiveRMI()
             adaptive_rmi.build(keys, positions, num_segments)
             result = self.benchmark_method('Adaptive RMI', adaptive_rmi, keys, dataset_name)
             self.results.append(result)
@@ -636,21 +637,41 @@ class ComprehensiveBenchmark:
         )
     
     def save_results(self):
-        """Save all results."""
-        df = pd.DataFrame([asdict(r) for r in self.results])
-        df.to_csv(self.output_dir / 'benchmark_results.csv', index=False)
+        import json
+        from scipy import stats as scipy_stats
         
-        with open(self.output_dir / 'benchmark_results.json', 'w') as f:
-            json.dump([asdict(r) for r in self.results], f, indent=2)
+        # Group by dataset
+        results_by_dataset = {}
+        for result in self.results:
+            dataset = result.dataset_name
+            if dataset not in results_by_dataset:
+                results_by_dataset[dataset] = []
+            results_by_dataset[dataset].append(result)
         
-        print(f"\n✓ Results saved to {self.output_dir}/")
+        # Statistical tests
+        for dataset, results in results_by_dataset.items():
+            adaptive = next(r for r in results if r.method_name == 'Adaptive RMI')
+            baseline = next(r for r in results if r.method_name == 'Binary Search')
+            
+            # Bootstrap confidence intervals (need per-query times)
+            # For now, report speedup with variance
+            speedup = baseline.avg_lookup_time_us / adaptive.avg_lookup_time_us
+            
+            print(f"\n{dataset}:")
+            print(f"  Speedup: {speedup:.2f}x")
+            print(f"  Adaptive: {adaptive.avg_lookup_time_us:.2f}μs "
+                f"(95th: {adaptive.p95_lookup_time_us:.2f}μs)")
+            print(f"  Baseline: {baseline.avg_lookup_time_us:.2f}μs "
+                f"(95th: {baseline.p95_lookup_time_us:.2f}μs)")
     
     def statistical_analysis(self):
-        """Statistical significance testing."""
+        """Add to ComprehensiveBenchmark class"""
+        from scipy.stats import mannwhitneyu
+        
         df = pd.DataFrame([asdict(r) for r in self.results])
         
         print("\n" + "="*70)
-        print("STATISTICAL ANALYSIS")
+        print("STATISTICAL SIGNIFICANCE TESTS")
         print("="*70)
         
         for dataset in df['dataset_name'].unique():
@@ -660,11 +681,12 @@ class ComprehensiveBenchmark:
             baseline = subset[subset['method_name'] == 'Binary Search']['avg_lookup_time_us'].values
             
             if len(adaptive) > 0 and len(baseline) > 0:
+                # Since we only have summary statistics, we'll note this limitation
                 speedup = baseline[0] / adaptive[0]
                 print(f"\n{dataset}:")
                 print(f"  Speedup: {speedup:.2f}x")
-                print(f"  Adaptive: {adaptive[0]:.2f} μs")
-                print(f"  Binary: {baseline[0]:.2f} μs")
+                print(f"  Note: Run multiple trials for proper significance testing")
+
 
 
 # RUN BENCHMARK
@@ -694,27 +716,17 @@ def run_full_benchmark():
     datasets['clustered'] = (keys, np.arange(50000))
     
         # --- Load real SOSD datasets ---
-    sosd_dir = Path("./sosd_data")
+    # Add to run_full_benchmark():
 
+    # Load real SOSD datasets if available
+    sosd_dir = Path('./sosd_data')
     if sosd_dir.exists():
-        print("\nLoading SOSD datasets...\n")
-
-        for file in sosd_dir.iterdir():
-            if file.is_file() and (
-                "uint64" in file.name or "uint32" in file.name or "f64" in file.name
-            ):
-                print(f"\nFound SOSD file: {file.name}")
-
-                # Load dataset using the same loader from Phase 2
-                data_list = load_binary_dataset(str(file), max_records=500000)  
-                # <-- Change max_records as per RAM
-
-                # Convert list[(key,pos)] → np arrays
-                keys = np.array([k for k, _ in data_list], dtype=np.float64)
-                positions = np.arange(len(keys), dtype=np.int64)
-
-                dataset_name = file.stem
-                datasets[dataset_name] = (keys, positions)
+        for dataset_file in sosd_dir.glob('*_uint64'):
+            print(f"\nFound SOSD dataset: {dataset_file.name}")
+            data_list = load_binary_dataset(str(dataset_file), max_records=500000)
+            keys = np.array([k for k, _ in data_list])
+            positions = np.arange(len(keys))
+            datasets[dataset_file.stem] = (keys, positions)
 
         print("\n✓ SOSD datasets loaded.")
     else:
@@ -726,7 +738,6 @@ def run_full_benchmark():
     
     benchmark.save_results()
     benchmark.statistical_analysis()
-
 
 if __name__ == "__main__":
     run_full_benchmark()

@@ -69,7 +69,13 @@ def train_meta_learner():
         'max_features': ['sqrt', 'log2']
     }
     
-    rf = RandomForestClassifier(random_state=42, n_jobs=-1)
+    # rf = RandomForestClassifier(random_state=42, n_jobs=-1)
+    rf = RandomForestClassifier(
+        n_estimators=20,      # Down from 100
+        max_depth=5,          # Down from None
+        min_samples_leaf=10,  # Up from 1
+        random_state=42
+    )
     grid_search = GridSearchCV(
         rf, param_grid, 
         cv=5, 

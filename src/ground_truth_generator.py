@@ -53,53 +53,66 @@ class GroundTruthGenerator:
         
         return segments
     
-    def evaluate_models(self, keys: np.ndarray, positions: np.ndarray, 
-                       train_split: float = 0.8) -> str:
-        """Evaluate all models and return best."""
+    def evaluate_models(self, keys: np.ndarray, positions: np.ndarray) -> str:
+        """
+        Select model based on TOTAL QUERY COST = prediction_time + search_time.
+        
+        This is the KEY INSIGHT: prediction time dominates!
+        """
         if len(keys) < 10:
             return 'linear'
         
-        split_idx = int(len(keys) * train_split)
-        train_keys = keys[:split_idx]
-        train_positions = positions[:split_idx]
-        test_keys = keys[split_idx:]
-        test_positions = positions[split_idx:]
+        # Split data
+        split_idx = int(len(keys) * 0.8)
+        train_keys, test_keys = keys[:split_idx], keys[split_idx:]
+        train_pos, test_pos = positions[:split_idx], positions[split_idx:]
         
         if len(test_keys) < 1:
             return 'linear'
         
-        best_model = 'linear'
-        best_score = float('inf')
+        results = {}
         
         for model_name, model_class in self.models.items():
             try:
-                # Train
                 model = model_class()
-                start_time = time.time()
-                model.fit(train_keys, train_positions)
-                train_time = time.time() - start_time
+                model.fit(train_keys, train_pos)
                 
-                # Predict
-                start_time = time.time()
+                # 1. Measure PREDICTION time (per query cost)
+                pred_times = []
+                for _ in range(100):
+                    start = time.perf_counter()
+                    model.predict(test_keys[0])
+                    pred_times.append((time.perf_counter() - start) * 1e6)  # μs
+                
+                avg_pred_time = np.mean(pred_times)
+                
+                # 2. Measure ACCURACY (determines search cost)
                 predictions = model.predict_batch(test_keys)
-                predict_time = (time.time() - start_time) / len(test_keys)
+                errors = np.abs(predictions - test_pos)
                 
-                # Error
-                errors = np.abs(predictions - test_positions)
-                avg_error = np.mean(errors)
+                # Error bound = 99th percentile * 1.5 safety
+                error_bound = int(np.percentile(errors, 99) * 1.5)
+                error_bound = max(error_bound, 8)  # Minimum 8
                 
-                # Normalize error by dataset size
-                normalized_error = avg_error / len(train_positions)
+                # 3. SEARCH time = log₂(error_bound) * comparison_cost
+                comparison_cost = 0.05  # μs per comparison (empirical)
+                search_time = np.log2(error_bound) * comparison_cost
                 
-                # Composite score
-                score = normalized_error + self.time_penalty * predict_time
+                # 4. TOTAL query cost
+                total_query_time = avg_pred_time + search_time
                 
-                if score < best_score:
-                    best_score = score
-                    best_model = model_name
-            
-            except Exception as e:
-                continue
+                results[model_name] = {
+                    'total_time': total_query_time,
+                    'pred_time': avg_pred_time,
+                    'search_time': search_time,
+                    'error_bound': error_bound
+                }
+                
+            except:
+                results[model_name] = {'total_time': float('inf')}
+        
+        # Select model with LOWEST total query time
+        best_model = min(results, key=lambda x: results[x]['total_time'])
         
         return best_model
     

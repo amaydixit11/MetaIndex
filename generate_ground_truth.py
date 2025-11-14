@@ -8,7 +8,7 @@ sys.path.append('src')
 import numpy as np
 import joblib
 import os
-from feature_extractor import FeatureExtractor
+from src.feature_extractor import FeatureExtractor
 from src.ground_truth_generator import GroundTruthGenerator
 
 # Import FIXED meta dataset generator (use the artifact above)
