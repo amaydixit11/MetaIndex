@@ -1,6 +1,5 @@
 """
 Comprehensive Benchmarking for Adaptive RMI
-Phase 3: Performance Evaluation
 
 Compares Adaptive RMI against:
 - Binary Search

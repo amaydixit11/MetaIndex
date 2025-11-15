@@ -130,7 +130,39 @@ class AdaptiveRMIWithFallback:
             segments.append((seg_keys, seg_pos))
         
         return segments
-    
+
+    def _compute_tight_error_bound(self, model, seg_keys, seg_pos):
+        """
+        Compute TIGHT error bounds.
+        
+        Key insight: Use 95th percentile instead of 99th.
+        Add minimal safety margin.
+        """
+        if len(seg_keys) < 2:
+            return 8  # Minimum
+        
+        # Predict on training data
+        predictions = model.predict_batch(seg_keys)
+        errors = np.abs(predictions - seg_pos)
+        
+        # Use 95th percentile (tighter than 99th)
+        base_error = np.percentile(errors, 95)
+        
+        # Adaptive safety margin based on data size
+        if len(seg_keys) < 100:
+            safety_margin = 1.5
+        elif len(seg_keys) < 1000:
+            safety_margin = 1.3
+        else:
+            safety_margin = 1.2
+        
+        final_error = int(base_error * safety_margin)
+        
+        # Minimum bound: 8 (allows 4-step binary search)
+        # Maximum bound: 32 (prevents excessive search)
+        final_error = max(8, min(final_error, 32))
+        
+        return final_error
     def _train_models_with_fallback(self, segments_data, features_matrix):
         """
         Train models with intelligent fallback strategy.
@@ -176,7 +208,8 @@ class AdaptiveRMIWithFallback:
             # Evaluate primary model
             primary_predictions = primary_model.predict_batch(seg_keys)
             primary_errors = np.abs(primary_predictions - seg_pos)
-            primary_error_bound = int(np.percentile(primary_errors, 99)) + 1
+            # primary_error_bound = int(np.percentile(primary_errors, 99)) + 1
+            primary_error_bound = self._compute_tight_error_bound(primary_model, seg_keys, seg_pos)
             
             # Check if model is slow
             model_speed = self.MODEL_SPEEDS.get(model_type, 1.0)
@@ -232,40 +265,57 @@ class AdaptiveRMIWithFallback:
             ))
     
     def lookup(self, key: float) -> Tuple[int, bool]:
-        """Lookup using primary or fallback model."""
-        # Route to segment
+        """OPTIMIZED lookup using fast model selection."""
+        
+        # Route to segment (fast linear operation)
         segment_pred = self.top_model.predict(key)
         segment_id = min(len(self.segments) - 1, max(0, int(segment_pred)))
         
         segment = self.segments[segment_id]
         
-        # Use the appropriate model (primary or fallback)
-        model = segment.primary_model
-        predicted_pos = int(model.predict(key))
+        # CRITICAL: Always use the trained model (no fallback logic here)
+        # The meta-learner already selected the right model
+        predicted_pos = int(segment.primary_model.predict(key))
         
-        # Search in bounded range
+        # Get TIGHT error bound
         error_bound = segment.error_bound
+        
+        # Search range
         lower = max(0, predicted_pos - error_bound)
         upper = min(len(self.keys) - 1, predicted_pos + error_bound)
         
-        # Use numpy searchsorted for fast search
-        search_array = self.keys[lower:upper+1]
+        # Adaptive search based on range size
+        search_range = upper - lower
         
-        if len(search_array) == 0:
+        if search_range <= 16:
+            # Small range: Linear search (faster for tiny ranges)
+            for i in range(lower, upper + 1):
+                if i < len(self.keys) and abs(self.keys[i] - key) < 1e-10:
+                    return i, True
             return predicted_pos, False
         
-        pos = np.searchsorted(search_array, key, side='left')
-        actual_pos = lower + pos
-        
-        if actual_pos < len(self.keys) and abs(self.keys[actual_pos] - key) < 1e-10:
-            return actual_pos, True
-        
-        if pos > 0:
-            check_pos = lower + pos - 1
-            if check_pos < len(self.keys) and abs(self.keys[check_pos] - key) < 1e-10:
-                return check_pos, True
-        
-        return predicted_pos, False
+        else:
+            # Larger range: Binary search
+            search_array = self.keys[lower:upper+1]
+            
+            if len(search_array) == 0:
+                return predicted_pos, False
+            
+            # Use numpy's searchsorted (C-optimized)
+            pos = np.searchsorted(search_array, key, side='left')
+            actual_pos = lower + pos
+            
+            # Check match
+            if actual_pos < len(self.keys) and abs(self.keys[actual_pos] - key) < 1e-10:
+                return actual_pos, True
+            
+            # Check previous position
+            if pos > 0:
+                check_pos = lower + pos - 1
+                if check_pos < len(self.keys) and abs(self.keys[check_pos] - key) < 1e-10:
+                    return check_pos, True
+            
+            return predicted_pos, False
     
     def get_statistics(self) -> Dict:
         """Get statistics including fallback usage."""

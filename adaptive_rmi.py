@@ -1,6 +1,5 @@
 """
 Adaptive RMI - Meta-Learning Based Learned Index
-Phase 3: Complete Integration
 
 This implements the core adaptive RMI that uses the trained meta-learner
 to select optimal models per segment.

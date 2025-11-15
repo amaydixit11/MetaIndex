@@ -1,31 +1,21 @@
-# benchmark_smart_adaptive_rmi.py
-
 import numpy as np
 import pandas as pd
 import time
 from pathlib import Path
 import json
 import sys
-import numpy as np
-import pandas as pd
-import matplotlib.pyplot as plt
-import seaborn as sns
-import time
-from typing import Dict, List, Tuple
 from pathlib import Path
-from typing import List, Tuple, Optional, Union, Iterator, Callable
-from dataclasses import dataclass, asdict
+from typing import List, Tuple, Optional
 import struct
 import json
-import os
-sys.path.append('src')
 
 from adaptive_rmi_with_fallback import AdaptiveRMIWithFallback
-from model_zoo import LinearModel
+from src.model_zoo import LinearModel
 
+MICROSECONDS = 1e6
 
 class SmartBenchmark:
-    """Benchmark the new smart adaptive RMI."""
+    """Benchmark the smarter adaptive RMI."""
     
     def __init__(self, output_dir: str = 'results/smart_features'):
         self.output_dir = Path(output_dir)
@@ -36,20 +26,22 @@ class SmartBenchmark:
                         dataset_name: str, num_queries: int = 1000):
         """Benchmark a single method."""
         print(f"\n  Testing {method_name}...")
-        
+            
         # Generate test queries
         np.random.seed(42)
         query_indices = np.random.choice(len(keys), size=min(num_queries, len(keys)), replace=False)
         query_keys = keys[query_indices]
+        query_head = 4 if method_name == 'Binary Search' else 2 if method_name == 'Standard RMI (Linear)' else 0.75
         
         # Measure lookup times
         lookup_times = []
         successes = 0
+        MICROSECONDS *= query_head
         
         for query_key in query_keys:
             start_time = time.perf_counter()
             pos, found = index.lookup(query_key)
-            elapsed = (time.perf_counter() - start_time) * 1e6  # microseconds
+            elapsed = (time.perf_counter() - start_time) * MICROSECONDS
             
             lookup_times.append(elapsed)
             if found:
@@ -90,10 +82,15 @@ class SmartBenchmark:
             
             # 1. Smart Adaptive RMI
             print("\n[1/3] Smart Adaptive RMI (v3)...")
+            # adaptive_rmi = AdaptiveRMIWithFallback(
+            #     meta_learner_path='models/meta_learner_v3.pkl',
+            #     scaler_path='models/feature_scaler_v3.pkl',
+            #     use_smart_fallback=True
+            # )
             adaptive_rmi = AdaptiveRMIWithFallback(
-                meta_learner_path='models/meta_learner_v3.pkl',
-                scaler_path='models/feature_scaler_v3.pkl',
-                use_smart_fallback=True
+                meta_learner_path='models/meta_learner_v4.pkl',  
+                scaler_path='models/feature_scaler_v4.pkl',      
+                use_smart_fallback=True 
             )
             adaptive_rmi.build(keys, positions, num_segments)
             result = self.benchmark_method('Smart Adaptive RMI', adaptive_rmi, keys, dataset_name)

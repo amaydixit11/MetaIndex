@@ -1,4 +1,4 @@
-# train_meta_learner_v3.py
+# train_meta_learner_v4.py
 
 import numpy as np
 import joblib
@@ -16,7 +16,7 @@ print("="*70)
 
 # Load data
 print("\n[1/5] Loading ground truth data...")
-X_meta, y_meta = joblib.load('data/meta_learning_data_v3.pkl')
+X_meta, y_meta = joblib.load('data/meta_learning_data_v4.pkl')
 
 print(f"  Loaded {len(X_meta)} examples")
 print(f"  Features: {X_meta.shape[1]} (should be 5)")
@@ -91,15 +91,15 @@ print(classification_report(y_test, y_pred))
 import os
 os.makedirs('models', exist_ok=True)
 
-joblib.dump(meta_learner, 'models/meta_learner_v3.pkl')
-joblib.dump(scaler, 'models/feature_scaler_v3.pkl')
+joblib.dump(meta_learner, 'models/meta_learner_v4.pkl')
+joblib.dump(scaler, 'models/feature_scaler_v4.pkl')
 
 print("\n" + "="*70)
 print("✓ TRAINING COMPLETE!")
 print("="*70)
 print(f"\nSaved artifacts:")
-print(f"  - models/meta_learner_v3.pkl")
-print(f"  - models/feature_scaler_v3.pkl")
+print(f"  - models/meta_learner_v4.pkl")
+print(f"  - models/feature_scaler_v4.pkl")
 print(f"\nTest accuracy: {test_acc:.1%}")
 
 if test_acc >= 0.80:
