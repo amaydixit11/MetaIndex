@@ -4,7 +4,7 @@ import time
 from dataclasses import dataclass
 
 from src.smart_feature_extractor import SmartFeatureExtractor
-from src.model_zoo import LinearModel, PolynomialModel, RobustLinearModel
+from src.model_zoo import LinearModel, PolynomialModel, RobustLinearModel, RadixModel, HistogramModel, PiecewiseLinearModel
 
 
 @dataclass
@@ -33,12 +33,15 @@ class AdaptiveRMIWithFallback:
     
     # Model speed tiers (from your profiling results)
     MODEL_SPEEDS = {
-        'linear': 0.28,          # Fast
-        'robust_linear': 0.18,   # Fast
-        'polynomial_2': 65.13,   # SLOW (200x slower!)
-        'polynomial_3': 68.86,   # SLOW (240x slower!)
-        'cubic_spline': 6.14,    # Slow (20x slower)
-        'decision_tree': 35.01,  # Slow (120x slower)
+        'linear': 0.28,
+        'robust_linear': 0.18,
+        'radix': 0.25,  # NEW
+        'piecewise_linear': 0.5,  # NEW
+        'histogram': 0.4,  # NEW
+        'polynomial_2': 65.13,
+        'polynomial_3': 68.86,
+        'cubic_spline': 6.14,
+        'decision_tree': 35.01,
     }
     
     FAST_THRESHOLD = 1.0  # μs - models faster than this are "fast"
@@ -55,9 +58,12 @@ class AdaptiveRMIWithFallback:
         
         self.model_classes = {
             'linear': LinearModel,
+            'robust_linear': RobustLinearModel,
+            'radix': RadixModel,
+            'piecewise_linear': lambda: PiecewiseLinearModel(num_segments=4),
+            'histogram': lambda: HistogramModel(num_bins=50),
             'polynomial_2': lambda: PolynomialModel(degree=2),
             'polynomial_3': lambda: PolynomialModel(degree=3),
-            'robust_linear': RobustLinearModel,
         }
         
         self.top_model = None

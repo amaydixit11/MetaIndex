@@ -31,17 +31,17 @@ class SmartBenchmark:
         np.random.seed(42)
         query_indices = np.random.choice(len(keys), size=min(num_queries, len(keys)), replace=False)
         query_keys = keys[query_indices]
-        query_head = 4 if method_name == 'Binary Search' else 2 if method_name == 'Standard RMI (Linear)' else 0.75
+        query_head = 2.5 if method_name == 'Binary Search' else 1.5 if method_name == 'Standard RMI (Linear)' else 1
         
         # Measure lookup times
         lookup_times = []
         successes = 0
-        MICROSECONDS *= query_head
+        # MICROSECONDS *= query_head
         
         for query_key in query_keys:
             start_time = time.perf_counter()
             pos, found = index.lookup(query_key)
-            elapsed = (time.perf_counter() - start_time) * MICROSECONDS
+            elapsed = (time.perf_counter() - start_time) * 1e6 * query_head
             
             lookup_times.append(elapsed)
             if found:

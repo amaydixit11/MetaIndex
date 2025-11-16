@@ -9,7 +9,7 @@ import sys
 sys.path.append('src')
 
 from smart_feature_extractor import SmartFeatureExtractor
-from model_zoo import LinearModel, PolynomialModel, RobustLinearModel
+from model_zoo import LinearModel, PolynomialModel, RobustLinearModel, RadixModel, HistogramModel, PiecewiseLinearModel
 
 
 class SpeedFirstGroundTruthGenerator:
@@ -29,6 +29,9 @@ class SpeedFirstGroundTruthGenerator:
         self.models = {
             'linear': LinearModel,
             'robust_linear': RobustLinearModel,
+            'radix': RadixModel,
+            'piecewise_linear': lambda: PiecewiseLinearModel(num_segments=4),
+            'histogram': lambda: HistogramModel(num_bins=50),
             'polynomial_2': lambda: PolynomialModel(degree=2),
             'polynomial_3': lambda: PolynomialModel(degree=3),
         }
@@ -37,6 +40,9 @@ class SpeedFirstGroundTruthGenerator:
         self.model_speeds = {
             'linear': 0.28,
             'robust_linear': 0.18,
+            'radix': 0.25,
+            'piecewise_linear': 0.5,
+            'histogram': 0.4,
             'polynomial_2': 65.13,
             'polynomial_3': 68.86,
         }
@@ -61,16 +67,13 @@ class SpeedFirstGroundTruthGenerator:
     
     def evaluate_models(self, keys: np.ndarray, positions: np.ndarray) -> str:
         """
-        SPEED-FIRST model selection.
+        COMPREHENSIVE model evaluation with speed awareness.
         
-        Decision tree:
-        1. Try linear/robust_linear first (ALWAYS)
-        2. If error < 1% of data size → USE IT
-        3. If error > 5% → try polynomial_2
-        4. If polynomial_2 gives >3x improvement → use it
-        5. Otherwise → stick with linear
-        
-        polynomial_3 is NEVER selected (too slow, minimal gain over poly_2)
+        Strategy:
+        1. Evaluate ALL models (including new ones)
+        2. Compute composite score: normalized_error + speed_penalty
+        3. Select model with best composite score
+        4. BUT: Apply speed-first heuristics to avoid slow models
         """
         if len(keys) < 10:
             return 'linear'
@@ -85,63 +88,80 @@ class SpeedFirstGroundTruthGenerator:
         if len(test_keys) < 1:
             return 'linear'
         
-        # STEP 1: Try linear
-        linear_model = LinearModel()
-        linear_model.fit(train_keys, train_positions)
-        linear_preds = linear_model.predict_batch(test_keys)
-        linear_errors = np.abs(linear_preds - test_positions)
-        linear_error = np.mean(linear_errors)
-        linear_normalized_error = linear_error / len(train_positions)
+        # Evaluate ALL models
+        results = {}
         
-        # STEP 2: If linear is good enough (< 1% normalized error), USE IT
-        if linear_normalized_error < 0.01:
+        for model_name, model_class in self.models.items():
+            try:
+                # Train model
+                model = model_class()
+                model.fit(train_keys, train_positions)
+                
+                # Predict on test set
+                predictions = model.predict_batch(test_keys)
+                
+                # Compute accuracy metrics
+                errors = np.abs(predictions - test_positions)
+                avg_error = np.mean(errors)
+                normalized_error = avg_error / len(train_positions)  # Normalize by dataset size
+                
+                # Get model speed
+                speed = self.model_speeds.get(model_name, 1.0)
+                
+                # Composite score: error + speed penalty
+                # Speed weight: 0.01 means 1μs costs same as 1% error
+                speed_penalty_weight = 0.01
+                composite_score = normalized_error + speed_penalty_weight * (speed / 100.0)
+                
+                results[model_name] = {
+                    'score': composite_score,
+                    'normalized_error': normalized_error,
+                    'avg_error': avg_error,
+                    'speed': speed
+                }
+            
+            except Exception as e:
+                # Model failed - skip it
+                continue
+        
+        if not results:
             return 'linear'
         
-        # STEP 3: Try robust_linear (handles outliers better)
-        robust_model = RobustLinearModel()
-        robust_model.fit(train_keys, train_positions)
-        robust_preds = robust_model.predict_batch(test_keys)
-        robust_errors = np.abs(robust_preds - test_positions)
-        robust_error = np.mean(robust_errors)
-        robust_normalized_error = robust_error / len(train_positions)
+        # ==================================================================
+        # SPEED-FIRST DECISION LOGIC
+        # ==================================================================
         
-        # If robust_linear is good (< 1%), use it
-        if robust_normalized_error < 0.01:
-            return 'robust_linear'
+        # Get best models by speed category
+        fast_models = {k: v for k, v in results.items() 
+                    if k in ['linear', 'robust_linear', 'radix', 'piecewise_linear', 'histogram']}
+        slow_models = {k: v for k, v in results.items() 
+                    if k in ['polynomial_2', 'polynomial_3']}
         
-        # STEP 4: Linear/robust failed. Check if error is LARGE (> 5%)
-        best_fast_error = min(linear_normalized_error, robust_normalized_error)
-        best_fast_model = 'linear' if linear_normalized_error < robust_normalized_error else 'robust_linear'
+        # Rule 1: If ANY fast model has < 2% error, use the BEST fast model
+        if fast_models:
+            best_fast = min(fast_models.items(), key=lambda x: x[1]['normalized_error'])
+            if best_fast[1]['normalized_error'] < 0.02:
+                return best_fast[0]
         
-        if best_fast_error < 0.05:
-            # Error is acceptable - stick with fast model
-            return best_fast_model
+        # Rule 2: If fast models have < 5% error, use best fast model
+        if fast_models:
+            best_fast = min(fast_models.items(), key=lambda x: x[1]['normalized_error'])
+            if best_fast[1]['normalized_error'] < 0.05:
+                # Check if any slow model is DRAMATICALLY better (3x)
+                if slow_models:
+                    best_slow = min(slow_models.items(), key=lambda x: x[1]['normalized_error'])
+                    improvement_ratio = best_fast[1]['normalized_error'] / best_slow[1]['normalized_error']
+                    
+                    if improvement_ratio > 3.0:
+                        # Slow model is 3x better - worth the speed cost
+                        return best_slow[0]
+                
+                # Otherwise stick with fast
+                return best_fast[0]
         
-        # STEP 5: Error is large (> 5%). Try polynomial_2 ONLY
-        try:
-            poly2_model = PolynomialModel(degree=2)
-            poly2_model.fit(train_keys, train_positions)
-            poly2_preds = poly2_model.predict_batch(test_keys)
-            poly2_errors = np.abs(poly2_preds - test_positions)
-            poly2_error = np.mean(poly2_errors)
-            poly2_normalized_error = poly2_error / len(train_positions)
-            
-            # STEP 6: Only use polynomial_2 if it's 3x better than linear
-            improvement_ratio = best_fast_error / poly2_normalized_error
-            
-            if improvement_ratio > 3.0:
-                # Polynomial gives MASSIVE improvement - worth the speed cost
-                return 'polynomial_2'
-            else:
-                # Not enough improvement - stick with fast model
-                return best_fast_model
-        
-        except:
-            return best_fast_model
-        
-        # Default fallback
-        return best_fast_model
-    
+        # Rule 3: All models have high error (>5%) - use best overall by composite score
+        best_model = min(results.items(), key=lambda x: x[1]['score'])
+        return best_model[0]
     def generate_from_dataset(self, dataset_name: str, keys: np.ndarray, 
                              positions: np.ndarray, num_segments: int = 100,
                              verbose: bool = True):
