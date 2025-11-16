@@ -1,7 +1,3 @@
-"""
-Feature Extractor - Consolidated from 07_feature_extractor.ipynb
-"""
-
 import numpy as np
 from scipy import stats
 from sklearn.preprocessing import StandardScaler

@@ -1,5 +1,3 @@
-# src/ground_truth_generator_v3.py
-
 import numpy as np
 import time
 from typing import List, Tuple, Dict
@@ -23,8 +21,8 @@ class SpeedAwareGroundTruthGenerator:
     """
     
     def __init__(self, feature_extractor: SmartFeatureExtractor, 
-                 speed_weight: float = 10.0,  # Reduced from 100 for balance
-                 accuracy_threshold: float = 0.05):  # Allow slow if <5% error
+                 speed_weight: float = 10.0,  
+                 accuracy_threshold: float = 0.05):  
         self.feature_extractor = feature_extractor
         self.speed_weight = speed_weight
         self.accuracy_threshold = accuracy_threshold
@@ -32,7 +30,7 @@ class SpeedAwareGroundTruthGenerator:
         self.features = []
         self.labels = []
         
-        # Model speed from your profiling
+        
         self.model_speeds = {
             'linear': 0.28,
             'polynomial_2': 65.13,
@@ -91,30 +89,30 @@ class SpeedAwareGroundTruthGenerator:
         if len(test_keys) < 1:
             return 'linear'
         
-        # Evaluate all models
+        
         results = {}
         
         for model_name, model_class in self.models.items():
             try:
-                # Train
+                
                 model = model_class()
                 model.fit(train_keys, train_positions)
                 
-                # Predict
+                
                 predictions = model.predict_batch(test_keys)
                 
-                # Accuracy metrics
+                
                 errors = np.abs(predictions - test_positions)
                 avg_error = np.mean(errors)
                 max_error = np.max(errors)
                 
-                # Normalize by dataset size
+                
                 normalized_error = avg_error / len(train_positions)
                 
-                # Get model speed
+                
                 speed = self.model_speeds.get(model_name, 1.0)
                 
-                # Composite score
+                
                 score = normalized_error + self.speed_weight * (speed / 100.0)
                 
                 results[model_name] = {
@@ -131,10 +129,10 @@ class SpeedAwareGroundTruthGenerator:
         if not results:
             return 'linear'
         
-        # Smart selection logic
+        
         best_model = min(results.items(), key=lambda x: x[1]['score'])[0]
         
-        # Check if fast model (linear/robust_linear) is "good enough"
+        
         fast_models = [m for m in results if m in ['linear', 'robust_linear']]
         slow_models = [m for m in results if m not in ['linear', 'robust_linear']]
         
@@ -145,15 +143,15 @@ class SpeedAwareGroundTruthGenerator:
             fast_error = results[best_fast]['normalized_error']
             slow_error = results[best_slow]['normalized_error']
             
-            # If fast model has <5% normalized error, use it
+            
             if fast_error < self.accuracy_threshold:
                 return best_fast
             
-            # If slow model is >20% better, allow it
+            
             if slow_error < fast_error * 0.8:
                 return best_slow
             
-            # Otherwise use composite score
+            
             return best_model
         
         return best_model
@@ -171,13 +169,13 @@ class SpeedAwareGroundTruthGenerator:
             if verbose and (i + 1) % 20 == 0:
                 print(f"  Segment {i+1}/{len(segments)}...")
             
-            # Extract features
+            
             features = self.feature_extractor.extract_segment_features(seg_keys, seg_positions)
             
-            # Select best model (speed-aware)
+            
             best_model = self.evaluate_models(seg_keys, seg_positions)
             
-            # Store
+            
             self.features.append(features)
             self.labels.append(best_model)
         
@@ -222,20 +220,20 @@ class SpeedAwareGroundTruthGenerator:
         print(f"\n✓ Saved to {filepath}")
 
 
-# GENERATE GROUND TRUTH
+
 if __name__ == "__main__":
     print("="*70)
     print("GENERATING SPEED-AWARE GROUND TRUTH")
     print("="*70)
     
-    # Create generator
+    
     generator = SpeedAwareGroundTruthGenerator(
         feature_extractor=SmartFeatureExtractor(),
-        speed_weight=10.0,  # Balanced speed penalty
-        accuracy_threshold=0.05  # 5% error threshold
+        speed_weight=10.0,  
+        accuracy_threshold=0.05  
     )
     
-    # Generate diverse datasets
+    
     dataset_generator = MetaDatasetGenerator(random_seed=42)
     
     datasets = [
@@ -251,14 +249,14 @@ if __name__ == "__main__":
         ('lognormal', dataset_generator._lognormal(10000)),
     ]
     
-    # Generate ground truth
+    
     for name, (keys, positions) in datasets:
         generator.generate_from_dataset(name, keys, positions, num_segments=100)
     
-    # Print statistics
+    
     generator.print_statistics()
     
-    # Save
+    
     generator.save('data/meta_learning_data_v3.pkl')
     
     print("\n✓ Speed-aware ground truth generation complete!")

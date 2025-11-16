@@ -1,7 +1,5 @@
 """
-Complete Meta-Learning Dataset Generator - ALL 32 PATTERNS
-DSL501 Machine Learning Project
-
+Complete Meta-Learning Dataset Generator
 Generates diverse synthetic datasets for meta-learner training.
 Target: 32 datasets × 1000 segments = 32,000+ training examples
 """

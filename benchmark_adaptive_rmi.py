@@ -1,12 +1,3 @@
-"""
-Comprehensive Benchmarking for Adaptive RMI
-
-Compares Adaptive RMI against:
-- Binary Search
-- Standard RMI (fixed linear models)
-- Standard RMI (fixed polynomial models)
-"""
-
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -740,6 +731,3 @@ def run_full_benchmark():
 
 if __name__ == "__main__":
     run_full_benchmark()
-    
-# if __name__ == "__main__":
-#     run_phase3_benchmark()

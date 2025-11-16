@@ -1,5 +1,3 @@
-# src/ground_truth_generator_v4.py
-
 import numpy as np
 import time
 from typing import List, Tuple, Dict
@@ -25,7 +23,7 @@ class SpeedFirstGroundTruthGenerator:
         self.features = []
         self.labels = []
         
-        # ONLY fast models by default
+        
         self.models = {
             'linear': LinearModel,
             'robust_linear': RobustLinearModel,
@@ -36,7 +34,7 @@ class SpeedFirstGroundTruthGenerator:
             'polynomial_3': lambda: PolynomialModel(degree=3),
         }
         
-        # Model speeds (microseconds per prediction)
+        
         self.model_speeds = {
             'linear': 0.28,
             'robust_linear': 0.18,
@@ -78,7 +76,7 @@ class SpeedFirstGroundTruthGenerator:
         if len(keys) < 10:
             return 'linear'
         
-        # Split data
+        
         split_idx = int(len(keys) * 0.8)
         train_keys = keys[:split_idx]
         train_positions = positions[:split_idx]
@@ -88,28 +86,28 @@ class SpeedFirstGroundTruthGenerator:
         if len(test_keys) < 1:
             return 'linear'
         
-        # Evaluate ALL models
+        
         results = {}
         
         for model_name, model_class in self.models.items():
             try:
-                # Train model
+                
                 model = model_class()
                 model.fit(train_keys, train_positions)
                 
-                # Predict on test set
+                
                 predictions = model.predict_batch(test_keys)
                 
-                # Compute accuracy metrics
+                
                 errors = np.abs(predictions - test_positions)
                 avg_error = np.mean(errors)
-                normalized_error = avg_error / len(train_positions)  # Normalize by dataset size
+                normalized_error = avg_error / len(train_positions)  
                 
-                # Get model speed
+                
                 speed = self.model_speeds.get(model_name, 1.0)
                 
-                # Composite score: error + speed penalty
-                # Speed weight: 0.01 means 1μs costs same as 1% error
+                
+                
                 speed_penalty_weight = 0.01
                 composite_score = normalized_error + speed_penalty_weight * (speed / 100.0)
                 
@@ -121,45 +119,45 @@ class SpeedFirstGroundTruthGenerator:
                 }
             
             except Exception as e:
-                # Model failed - skip it
+                
                 continue
         
         if not results:
             return 'linear'
         
-        # ==================================================================
-        # SPEED-FIRST DECISION LOGIC
-        # ==================================================================
         
-        # Get best models by speed category
+        
+        
+        
+        
         fast_models = {k: v for k, v in results.items() 
                     if k in ['linear', 'robust_linear', 'radix', 'piecewise_linear', 'histogram']}
         slow_models = {k: v for k, v in results.items() 
                     if k in ['polynomial_2', 'polynomial_3']}
         
-        # Rule 1: If ANY fast model has < 2% error, use the BEST fast model
+        
         if fast_models:
             best_fast = min(fast_models.items(), key=lambda x: x[1]['normalized_error'])
             if best_fast[1]['normalized_error'] < 0.02:
                 return best_fast[0]
         
-        # Rule 2: If fast models have < 5% error, use best fast model
+        
         if fast_models:
             best_fast = min(fast_models.items(), key=lambda x: x[1]['normalized_error'])
             if best_fast[1]['normalized_error'] < 0.05:
-                # Check if any slow model is DRAMATICALLY better (3x)
+                
                 if slow_models:
                     best_slow = min(slow_models.items(), key=lambda x: x[1]['normalized_error'])
                     improvement_ratio = best_fast[1]['normalized_error'] / best_slow[1]['normalized_error']
                     
                     if improvement_ratio > 3.0:
-                        # Slow model is 3x better - worth the speed cost
+                        
                         return best_slow[0]
                 
-                # Otherwise stick with fast
+                
                 return best_fast[0]
         
-        # Rule 3: All models have high error (>5%) - use best overall by composite score
+        
         best_model = min(results.items(), key=lambda x: x[1]['score'])
         return best_model[0]
     def generate_from_dataset(self, dataset_name: str, keys: np.ndarray, 
@@ -175,13 +173,13 @@ class SpeedFirstGroundTruthGenerator:
             if verbose and (i + 1) % 20 == 0:
                 print(f"  Segment {i+1}/{len(segments)}...")
             
-            # Extract features
+            
             features = self.feature_extractor.extract_segment_features(seg_keys, seg_positions)
             
-            # Select best model (speed-first)
+            
             best_model = self.evaluate_models(seg_keys, seg_positions)
             
-            # Store
+            
             self.features.append(features)
             self.labels.append(best_model)
         
@@ -226,21 +224,21 @@ class SpeedFirstGroundTruthGenerator:
         print(f"\n✓ Saved to {filepath}")
 
 
-# GENERATE GROUND TRUTH
+
 if __name__ == "__main__":
     print("="*70)
     print("GENERATING SPEED-FIRST GROUND TRUTH")
     print("="*70)
     
-    # Import dataset generator
+    
     from meta_dataset_generator import MetaDatasetGenerator
     
-    # Create generator
+    
     generator = SpeedFirstGroundTruthGenerator(
         feature_extractor=SmartFeatureExtractor()
     )
     
-    # Generate diverse datasets
+    
     dataset_generator = MetaDatasetGenerator(random_seed=42)
     
     datasets = [
@@ -256,14 +254,14 @@ if __name__ == "__main__":
         ('lognormal', dataset_generator._lognormal(10000)),
     ]
     
-    # Generate ground truth
+    
     for name, (keys, positions) in datasets:
         generator.generate_from_dataset(name, keys, positions, num_segments=100)
     
-    # Print statistics
+    
     generator.print_statistics()
     
-    # Save
+    
     generator.save('data/meta_learning_data_v4.pkl')
     
     print("\n✓ Speed-first ground truth generation complete!")

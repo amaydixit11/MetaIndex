@@ -1,5 +1,3 @@
-# src/smart_feature_extractor.py
-
 import numpy as np
 from scipy import stats
 from sklearn.linear_model import LinearRegression
@@ -15,20 +13,20 @@ class SmartFeatureExtractor:
     """
     
     def __init__(self):
-        # ONLY features with high importance from ablation study
+        
         self.feature_names = [
-            'skewness',       # 0.111 drop - CRITICAL
-            'gap_variance',   # Distinguishes patterns well
-            'linearity',      # 0.006 drop - Important for model selection
-            'mean_gap',       # Simple, fast, useful
-            'curvature'       # Non-linearity indicator
+            'skewness',       
+            'gap_variance',   
+            'linearity',      
+            'mean_gap',       
+            'curvature'       
         ]
-        # REMOVED: cv, range, iqr, entropy, kurtosis, autocorr, etc.
+        
     
     def extract_segment_features(self, keys: np.ndarray, positions: np.ndarray) -> Dict[str, float]:
         """Extract only 5 critical features - 3-5x faster."""
         
-        # Handle edge cases fast
+        
         if len(keys) == 0:
             return self._zero_features()
         if len(keys) == 1:
@@ -38,22 +36,22 @@ class SmartFeatureExtractor:
         
         features = {}
         
-        # 1. SKEWNESS - Most important (from ablation)
-        # But expensive, so compute efficiently
+        
+        
         features['skewness'] = self._fast_skewness(keys)
         
-        # 2. GAP VARIANCE - Very cheap, distinguishes clustered vs uniform
+        
         gaps = np.diff(keys)
         features['gap_variance'] = float(np.var(gaps)) if len(gaps) > 0 else 0.0
         
-        # 3. LINEARITY - Important for model selection, but expensive
-        # Use faster approximation instead of full LinearRegression
+        
+        
         features['linearity'] = self._fast_linearity(keys, positions)
         
-        # 4. MEAN GAP - Trivial to compute
+        
         features['mean_gap'] = float(np.mean(gaps)) if len(gaps) > 0 else 0.0
         
-        # 5. CURVATURE - Detects non-linearity, use simplified version
+        
         features['curvature'] = self._fast_curvature(keys, positions)
         
         return features
@@ -79,12 +77,12 @@ class SmartFeatureExtractor:
         if len(keys) < 2:
             return 1.0
         
-        # Normalize to [0, 1] range for numerical stability
+        
         if np.var(keys) < 1e-10:
             return 1.0
         
         try:
-            # Pearson correlation coefficient (much faster than regression)
+            
             corr = np.corrcoef(keys, positions)[0, 1]
             r_squared = corr ** 2
             return float(max(0.0, min(1.0, r_squared)))
@@ -99,7 +97,7 @@ class SmartFeatureExtractor:
         if len(keys) < 6:
             return 0.0
         
-        # Use 5 windows instead of 10
+        
         n_windows = 5
         window_size = len(keys) // n_windows
         
@@ -136,7 +134,7 @@ class SmartFeatureExtractor:
         return self.feature_names.copy()
 
 
-# Vectorized batch extraction for speed
+
 def extract_features_batch_vectorized(segments_data, extractor):
     """
     Extract features for ALL segments using vectorization where possible.
@@ -147,11 +145,11 @@ def extract_features_batch_vectorized(segments_data, extractor):
     
     for i, (seg_keys, seg_pos) in enumerate(segments_data):
         if len(seg_keys) < 2:
-            # Empty/single point - all zeros except linearity
-            features_matrix[i, 2] = 1.0  # linearity index
+            
+            features_matrix[i, 2] = 1.0  
             continue
         
-        # Compute all features at once
+        
         features = extractor.extract_segment_features(seg_keys, seg_pos)
         feature_vector = [features[name] for name in extractor.feature_names]
         features_matrix[i, :] = feature_vector

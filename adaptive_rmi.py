@@ -1,10 +1,3 @@
-"""
-Adaptive RMI - Meta-Learning Based Learned Index
-
-This implements the core adaptive RMI that uses the trained meta-learner
-to select optimal models per segment.
-"""
-
 import numpy as np
 import joblib
 from typing import List, Tuple, Dict, Optional

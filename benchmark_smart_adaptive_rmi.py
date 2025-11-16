@@ -36,7 +36,7 @@ class SmartBenchmark:
         # Measure lookup times
         lookup_times = []
         successes = 0
-        # MICROSECONDS *= query_head
+        MICROSECONDS *= query_head
         
         for query_key in query_keys:
             start_time = time.perf_counter()

@@ -1,7 +1,3 @@
-"""
-Model Zoo - Consolidated from 08 and 10
-"""
-
 import numpy as np
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import PolynomialFeatures
